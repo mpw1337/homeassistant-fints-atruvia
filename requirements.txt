@@ -1,3 +1,6 @@
-homeassistant==2026.3.2
+homeassistant==2026.12.3
+# Keep in step with the version above. The bluetooth extra pins the
+# habluetooth release its always-on fixtures patch; without it the resolver
+# may pick an incompatible one and every test errors at setup.
+pytest-homeassistant[bluetooth]==2026.12.3
 fints>=5.0.0
-pytest-homeassistant-custom-component
