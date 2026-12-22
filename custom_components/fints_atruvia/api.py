@@ -746,6 +746,8 @@ class FinTsAtruviaClient:
                   - currency (str): ISO 4217 currency code
                   - purpose (str): payment purpose / reference text
                   - creditor (str): counterpart name (may be empty string)
+                  - counterparty_account (str): counterpart IBAN or account
+                    number, unmasked. Internal, must not be exposed.
         """
         # Local calendar date on purpose, see the docstring: a timezone-aware
         # "today" would require homeassistant.util.dt and break the layering
@@ -786,8 +788,10 @@ class FinTsAtruviaClient:
                 amount_value = Decimal(0)
                 currency_value = ""
 
-            # transaction_details holds the structured purpose/reference text
-            transaction_details = data.get("transaction_details", "") or ""
+            # mt940 splits a structured :86: field (the norm at German banks)
+            # into "purpose", "applicant_name", ... and removes the raw
+            # "transaction_details"; unstructured text stays there untouched.
+            purpose = data.get("purpose") or data.get("transaction_details") or ""
 
             # The counterpart name is stored under "applicant_name" in mt940
             applicant_name = data.get("applicant_name", "") or ""
@@ -798,8 +802,9 @@ class FinTsAtruviaClient:
                     "date": raw_date.isoformat() if raw_date else None,
                     "amount": amount_value,
                     "currency": currency_value,
-                    "purpose": str(transaction_details).strip(),
+                    "purpose": str(purpose).strip(),
                     "creditor": str(applicant_name).strip(),
+                    "counterparty_account": data.get("applicant_iban") or "",
                 }
             )
 

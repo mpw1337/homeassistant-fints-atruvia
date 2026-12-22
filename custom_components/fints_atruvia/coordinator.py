@@ -49,7 +49,10 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _STORAGE_VERSION = 1
+# 1.2: hashes written by 1.1 carry _LEGACY_HASH_PREFIX, see _SeenTransactionsStore.
+_STORAGE_MINOR_VERSION = 2
 _STORAGE_KEY_FMT = "fints_atruvia_seen_transactions_{entry_id}"
+_LEGACY_HASH_PREFIX = "legacy:"
 
 # An IBAN shorter than country code + last four has nothing left to mask.
 _IBAN_MIN_MASKABLE_LEN = 8
@@ -87,6 +90,51 @@ def _transaction_hash(txn: dict) -> str:
         str(txn.get(field, "")) for field in ("date", "amount", "purpose", "creditor")
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _legacy_transaction_hashes(txn: dict) -> set[str]:
+    """Return the hashes releases up to 0.6.3 may have stored for *txn*.
+
+    They lost the purpose of every structured ``:86:`` field and hashed an
+    empty string in its place. With mt-940 5.x the counterparty's account was
+    also prepended to its name; with 4.x it was not. Unstructured bookings
+    were hashed as they are today.
+    """
+    name = txn.get("creditor", "")
+    account = txn.get("counterparty_account", "")
+    return {
+        _transaction_hash(txn),
+        _transaction_hash({**txn, "purpose": ""}),
+        _transaction_hash({**txn, "purpose": "", "creditor": f"{account}{name}"}),
+    }
+
+
+def _is_seen(txn: dict, txn_hash: str, seen: set[str]) -> bool:
+    """Tell whether *txn* is in an IBAN's seen-set, migrated hashes included."""
+    return txn_hash in seen or any(
+        f"{_LEGACY_HASH_PREFIX}{legacy}" in seen
+        for legacy in _legacy_transaction_hashes(txn)
+    )
+
+
+class _SeenTransactionsStore(Store):
+    """Seen-hash store that marks hashes from releases without a purpose.
+
+    The new hashes cannot be computed here, that takes the bookings. The
+    prefix lets the next poll of each IBAN match them leniently once; that
+    poll then replaces the IBAN's set with current, unprefixed hashes.
+    """
+
+    async def _async_migrate_func(
+        self,
+        old_major_version: int,  # noqa: ARG002 - only 1.1 precedes 1.2
+        old_minor_version: int,  # noqa: ARG002 - see above
+        old_data: dict[str, list[str]],
+    ) -> dict[str, list[str]]:
+        return {
+            iban: [f"{_LEGACY_HASH_PREFIX}{txn_hash}" for txn_hash in hashes]
+            for iban, hashes in old_data.items()
+        }
 
 
 def _compute_stats(transactions: list[dict]) -> dict:
@@ -147,11 +195,12 @@ class FintsBankingCoordinator(DataUpdateCoordinator[dict]):
         # later run.
         self._seen_hashes: dict[str, set[str]] = {}
         self._seen_initialised: bool = False
-        self._store: Store = Store(
+        self._store: Store = _SeenTransactionsStore(
             hass,
             _STORAGE_VERSION,
             _STORAGE_KEY_FMT.format(entry_id=config_entry.entry_id),
             private=True,
+            minor_version=_STORAGE_MINOR_VERSION,
         )
 
     # ------------------------------------------------------------------
@@ -245,10 +294,11 @@ class FintsBankingCoordinator(DataUpdateCoordinator[dict]):
             _transaction_hash(t): t for t in transactions
         }
         if self._seen_initialised and iban in self._seen_hashes:
-            new_hashes = set(current_by_hash) - self._seen_hashes[iban]
+            seen = self._seen_hashes[iban]
             events = [
-                self._build_event_payload(iban, current_by_hash[h], h)
-                for h in new_hashes
+                self._build_event_payload(iban, txn, txn_hash)
+                for txn_hash, txn in current_by_hash.items()
+                if not _is_seen(txn, txn_hash, seen)
             ]
         else:
             # First ever run, or an IBAN polled for the first time (account

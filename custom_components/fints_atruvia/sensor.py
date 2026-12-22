@@ -129,9 +129,14 @@ class FintsBankingSensor(CoordinatorEntity[FintsBankingCoordinator], SensorEntit
         if self.coordinator.expose_full_data:
             transactions = account_data.get("transactions", [])
             attrs["transactions"] = [
-                {**txn, "amount": float(txn["amount"])}
-                if txn.get("amount") is not None
-                else txn
+                {
+                    key: float(value)
+                    if key == "amount" and value is not None
+                    else value
+                    for key, value in txn.items()
+                    # Unmasked IBAN, internal to the coordinator.
+                    if key != "counterparty_account"
+                }
                 for txn in transactions[-10:]
             ]
         return attrs
