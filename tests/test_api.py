@@ -6,11 +6,15 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fints.client import FinTS3PinTanClient, NeedTANResponse
-from fints.exceptions import FinTSClientPINError
-from fints.formals import CUSTOMER_ID_ANONYMOUS
-from fints.segments.dialog import HKSYN3
 
+from custom_components.fints_atruvia._vendor.fints.client import (
+    FinTS3PinTanClient,
+    NeedTANResponse,
+)
+from custom_components.fints_atruvia._vendor.fints.exceptions import FinTSClientPINError
+from custom_components.fints_atruvia._vendor.fints.formals import CUSTOMER_ID_ANONYMOUS
+from custom_components.fints_atruvia._vendor.fints.segments.dialog import HKSYN3
+from custom_components.fints_atruvia._vendor.fints.utils import mt940_to_array
 from custom_components.fints_atruvia.api import (
     AuthRejectedError,
     FinTsAtruviaClient,
@@ -843,3 +847,55 @@ def test_describe_exception_chain_never_includes_messages():
 
     assert "DE89" not in chain
     assert "1234" not in chain
+
+
+# ---------------------------------------------------------------------------
+# get_transactions
+# ---------------------------------------------------------------------------
+
+
+def _transactions_for_details(details: str) -> list[dict]:
+    """Run one MT940 booking with *details* as its ``:86:`` field through the API."""
+    statement = (
+        ":20:STARTUMS\r\n:25:12345678/1234\r\n:28C:0\r\n"
+        ":60F:C261201EUR100,00\r\n:61:2612021202D10,00NMSCNONREF\r\n"
+        f":86:{details}\r\n:62F:C261202EUR90,00\r\n-"
+    )
+    client = _client()
+    client._client = MagicMock()
+    client._client.get_transactions.return_value = mt940_to_array(statement)
+    return client.get_transactions(SimpleNamespace(iban="DE00"))
+
+
+@pytest.mark.parametrize(
+    ("details", "purpose", "creditor"),
+    [
+        # Structured: mt940 removes transaction_details (issue #1).
+        (
+            "105?00Lastschrift?20EREF+4711?21SVWZ+Rechnung 0815?32Stadtwerke",
+            "Rechnung 0815",
+            "Stadtwerke",
+        ),
+        ("105?00Lastschrift?20Rechnung?32Stadtwerke", "Rechnung", "Stadtwerke"),
+        ("105?00Lastschrift?32Stadtwerke", "", "Stadtwerke"),
+        # Unstructured: only transaction_details exists.
+        ("Rechnung 0815 Stadtwerke", "Rechnung 0815 Stadtwerke", ""),
+    ],
+)
+def test_get_transactions_reads_the_purpose(details, purpose, creditor):
+    (txn,) = _transactions_for_details(details)
+    assert (txn["purpose"], txn["creditor"]) == (purpose, creditor)
+
+
+def test_get_transactions_keeps_the_counterparty_account_out_of_the_name():
+    """mt-940 5.x prepends ``?31`` to the name unless told otherwise.
+
+    ``creditor`` reaches sensor attributes and events, the full IBAN must not.
+    """
+    iban = "DE89370400440532013000"
+    (txn,) = _transactions_for_details(
+        f"105?00Lastschrift?20SVWZ+Rechnung?30GENODEF1S02?31{iban}?32 Stadt?33werke"
+    )
+    assert txn["creditor"] == "Stadtwerke"
+    # Joined before stripping, exactly as 0.6.3 stored it.
+    assert txn["legacy_creditor"] == f"{iban} Stadtwerke"

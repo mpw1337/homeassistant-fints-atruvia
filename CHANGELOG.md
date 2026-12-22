@@ -4,6 +4,42 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Einträge sind deutsch, konsistent mit `README.md` / `SECURITY.md`.
 
+## [Unreleased]
+
+### Behoben
+
+- **Verwendungszweck war immer leer** (#1). Bei strukturierten Umsätzen — bei
+  deutschen Banken der Normalfall — liefert die MT940-Bibliothek den Text im Feld
+  `purpose` und entfernt `transaction_details`, das die Integration als einziges
+  las.
+- **IBAN der Gegenpartei stand unmaskiert im Namen.** Ab mt-940 5.x stellte die
+  Bibliothek sie dem Namen voran. Mit aktivierter Option „vollständige Daten“
+  landete sie so in den Sensor-Attributen und Events. Bereits aufgezeichnete Werte
+  bleiben in der Recorder-Datenbank, bis sie dort bereinigt werden.
+
+### Geändert
+
+- **Mindestversion ist jetzt Home Assistant 2026.12.3**, die Version, gegen die
+  getestet wird.
+- **`transaction_hash` ändert sich** für die meisten Buchungen: Der Verwendungszweck
+  geht jetzt in den Hash ein, die IBAN der Gegenpartei nicht mehr. Bereits gesehene
+  Buchungen werden beim ersten Abruf nach dem Update wiedererkannt und lösen
+  **keine** neuen Events aus. Umgekehrt bleibt das Event aus, wenn genau in diesem
+  ersten Abruf eine neue Buchung hinzukommt, die sich von einer bekannten nur im
+  Verwendungszweck unterscheidet. Wer Hashes in eigenen Automatisierungen speichert,
+  muss sie neu aufbauen.
+- **python-fints 5.0.1 wird mitgeliefert** (`_vendor/`, LGPL-3.0-or-later) statt
+  über das Manifest installiert. Home Assistant pinnt für die eigene
+  FinTS-Integration `fints==3.1.0`, das SecureGo+ nicht unterstützt; hassfest
+  lehnt abweichende Versionen seit Oktober 2026 ab. Beide Integrationen lassen
+  sich jetzt nebeneinander betreiben.
+
+### Intern
+
+- Tests laufen mit `pytest-homeassistant` gegen Home Assistant 2026.12.3.
+- `cryptography` steht nicht mehr im Manifest, Home Assistant bringt es mit.
+- `scripts/vendor-fints` erzeugt die mitgelieferte Bibliothek reproduzierbar.
+
 ## [0.6.3] - 2026-09-02
 
 Bugfix-Release für Zugänge, bei denen die Bank die SecureGo+-Freigabe bei jedem

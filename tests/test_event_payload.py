@@ -134,3 +134,24 @@ def test_sensor_attrs_opt_in_exposes_transactions():
     assert attrs["transactions"][0]["amount"] == 12.34
     # IBAN still masked even in opt-in mode.
     assert _FULL_IBAN not in attrs["iban"]
+
+
+def test_counterparty_account_is_never_exposed():
+    """It only serves the seen-hash migration, even with full data enabled."""
+    iban = "DE89370400440532013000"
+    txn = {
+        "date": "2026-12-01",
+        "amount": Decimal("-10.00"),
+        "currency": "EUR",
+        "purpose": "Miete",
+        "creditor": "Stadtwerke",
+        "legacy_creditor": f"{iban}Stadtwerke",
+    }
+    coordinator = _make_coordinator(expose_full_data=True)
+    payload = coordinator._build_event_payload("DE51500105173922", txn, "hash")
+    attrs = _make_sensor(
+        expose_full_data=True, account_data={"iban": "DE51", "transactions": [txn]}
+    ).extra_state_attributes
+    assert attrs["transactions"][0]["purpose"] == "Miete"
+    assert iban not in repr(payload)
+    assert iban not in repr(attrs)

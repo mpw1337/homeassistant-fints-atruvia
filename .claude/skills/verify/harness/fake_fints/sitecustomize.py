@@ -1,7 +1,7 @@
 """Offline fake bank for fints_atruvia verification runs.
 
-Replaces ``fints.client.FinTS3PinTanClient`` at the library boundary, so
-``custom_components/fints_atruvia/api.py`` still subclasses it and parses the
+Replaces ``FinTS3PinTanClient`` of the vendored python-fints at the library
+boundary, so ``custom_components/fints_atruvia/api.py`` still subclasses it and parses the
 HISAL / MT940-shaped objects unchanged. No socket is opened to a real bank and
 no real credentials are involved.
 
@@ -44,9 +44,11 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 try:
-    import fints.client as _fc
-    from fints.exceptions import FinTSClientPINError
-    from fints.models import SEPAAccount
+    import custom_components.fints_atruvia._vendor.fints.client as _fc
+    from custom_components.fints_atruvia._vendor.fints.exceptions import (
+        FinTSClientPINError,
+    )
+    from custom_components.fints_atruvia._vendor.fints.models import SEPAAccount
 except ImportError:  # not a HA process
     _fc = None
 
@@ -121,7 +123,8 @@ class _Txn:
         self.data = {
             "date": datetime.date.today() - datetime.timedelta(days=day_offset),
             "amount": _Amount(amount),
-            "transaction_details": purpose,
+            # structured :86: - mt940 leaves no transaction_details behind
+            "purpose": purpose,
             "applicant_name": applicant,
         }
 

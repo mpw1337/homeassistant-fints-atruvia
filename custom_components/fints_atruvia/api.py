@@ -21,15 +21,19 @@ import logging
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any, NoReturn
 
-from fints.client import SYSTEM_ID_UNASSIGNED, FinTS3PinTanClient, NeedTANResponse
-from fints.exceptions import FinTSClientPINError, FinTSClientTemporaryAuthError
-from fints.formals import CUSTOMER_ID_ANONYMOUS, SynchronizationMode
-from fints.segments.dialog import HISYN4, HKSYN3
+from ._vendor.fints.client import (
+    SYSTEM_ID_UNASSIGNED,
+    FinTS3PinTanClient,
+    NeedTANResponse,
+)
+from ._vendor.fints.exceptions import FinTSClientPINError, FinTSClientTemporaryAuthError
+from ._vendor.fints.formals import CUSTOMER_ID_ANONYMOUS, SynchronizationMode
+from ._vendor.fints.segments.dialog import HISYN4, HKSYN3
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from fints.models import SEPAAccount
+    from ._vendor.fints.models import SEPAAccount
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -742,6 +746,9 @@ class FinTsAtruviaClient:
                   - currency (str): ISO 4217 currency code
                   - purpose (str): payment purpose / reference text
                   - creditor (str): counterpart name (may be empty string)
+                  - legacy_creditor (str): name as 0.6.3 stored it on mt-940
+                    5.x, with the counterpart's unmasked IBAN in front. Only
+                    for the seen-hash migration, must not be exposed.
         """
         # Local calendar date on purpose, see the docstring: a timezone-aware
         # "today" would require homeassistant.util.dt and break the layering
@@ -782,8 +789,10 @@ class FinTsAtruviaClient:
                 amount_value = Decimal(0)
                 currency_value = ""
 
-            # transaction_details holds the structured purpose/reference text
-            transaction_details = data.get("transaction_details", "") or ""
+            # mt940 splits a structured :86: field (the norm at German banks)
+            # into "purpose", "applicant_name", ... and removes the raw
+            # "transaction_details"; unstructured text stays there untouched.
+            purpose = data.get("purpose") or data.get("transaction_details") or ""
 
             # The counterpart name is stored under "applicant_name" in mt940
             applicant_name = data.get("applicant_name", "") or ""
@@ -794,8 +803,11 @@ class FinTsAtruviaClient:
                     "date": raw_date.isoformat() if raw_date else None,
                     "amount": amount_value,
                     "currency": currency_value,
-                    "purpose": str(transaction_details).strip(),
+                    "purpose": str(purpose).strip(),
                     "creditor": str(applicant_name).strip(),
+                    "legacy_creditor": (
+                        f"{data.get('applicant_iban') or ''}{applicant_name}"
+                    ).strip(),
                 }
             )
 
