@@ -10,6 +10,8 @@ Verbindet Home Assistant mit deutschen Spardabanken (Atruvia-Backend) via FinTS/
 
 ## Installation via HACS
 
+Voraussetzung: Home Assistant **2026.12.3** oder neuer.
+
 1. HACS in Home Assistant installieren (falls noch nicht vorhanden): [hacs.xyz](https://hacs.xyz)
 2. HACS → Drei-Punkte-Menü → **Benutzerdefinierte Repositories**
 3. URL `https://github.com/mpw1337/homeassistant-fints-atruvia` eingeben, Kategorie: **Integration**
@@ -219,4 +221,7 @@ gesehenen Transaktions-Hashes bleiben erhalten.
 
 ## Lizenz
 
-MIT
+MIT. Ausgenommen ist die mitgelieferte Bibliothek
+[python-fints](https://github.com/raphaelm/python-fints) unter
+`custom_components/fints_atruvia/_vendor/`: LGPL-3.0-or-later, Details in der
+[README dort](custom_components/fints_atruvia/_vendor/README.md).
