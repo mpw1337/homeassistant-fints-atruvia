@@ -3,4 +3,8 @@ homeassistant==2026.12.3
 # habluetooth release its always-on fixtures patch; without it the resolver
 # may pick an incompatible one and every test errors at setup.
 pytest-homeassistant[bluetooth]==2026.12.3
-fints>=5.0.0
+# Dependencies of the vendored python-fints, same as in manifest.json.
+bleach
+lxml<7,>=6.0.2
+mt-940>=5.1.0
+sepaxml~=2.7

@@ -6,11 +6,15 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fints.client import FinTS3PinTanClient, NeedTANResponse
-from fints.exceptions import FinTSClientPINError
-from fints.formals import CUSTOMER_ID_ANONYMOUS
-from fints.segments.dialog import HKSYN3
 
+from custom_components.fints_atruvia._vendor.fints.client import (
+    FinTS3PinTanClient,
+    NeedTANResponse,
+)
+from custom_components.fints_atruvia._vendor.fints.exceptions import FinTSClientPINError
+from custom_components.fints_atruvia._vendor.fints.formals import CUSTOMER_ID_ANONYMOUS
+from custom_components.fints_atruvia._vendor.fints.segments.dialog import HKSYN3
+from custom_components.fints_atruvia._vendor.fints.utils import mt940_to_array
 from custom_components.fints_atruvia.api import (
     AuthRejectedError,
     FinTsAtruviaClient,

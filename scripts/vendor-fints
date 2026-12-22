@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Regenerate custom_components/fints_atruvia/_vendor/fints from the PyPI sdist.
+
+Usage: scripts/vendor-fints
+
+To update: change VERSION, URL and SHA256 (from PyPI), run this script, compare
+the new release's dependencies with manifest.json and requirements.txt, run the
+tests. Never edit the vendored files by hand.
+"""
+
+import hashlib
+import io
+import re
+import shutil
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path, PurePosixPath
+
+VERSION = "5.0.1"
+URL = (
+    "https://files.pythonhosted.org/packages/f8/26/"
+    "f5ed58a5659b221c73588db175d87e440cb3933d94232d4e27d56bd6ddf2/"
+    f"fints-{VERSION}.tar.gz"
+)
+SHA256 = "2799e447c7940152ace67bd8984e17deec31cf4461e46f90ad6b12271a64b6ff"
+
+TARGET = (
+    Path(__file__).resolve().parent.parent
+    / "custom_components/fints_atruvia/_vendor/fints"
+)
+
+_IMPORT = re.compile(r"^(\s*)from fints\.(\S+) import ", re.MULTILINE)
+# mt-940 5.x prepends the counterparty's IBAN to its name by default.
+_MT940_CALL = "mt940.models.Transactions()"
+_MT940_CALL_NEW = (
+    "mt940.models.Transactions(options=mt940.Options(applicant_iban=True))"
+)
+_ABSOLUTE = re.compile(r"^\s*(?:from|import)\s+fints\b", re.MULTILINE)
+
+
+def rewrite(source: str, path: PurePosixPath) -> str:
+    """Make one module independent of an installed ``fints`` package.
+
+    *path* is relative to the package root. Logger names are frozen to the
+    upstream ones: derived from ``__name__`` they would become children of
+    ``custom_components.fints_atruvia`` and inherit its debug level, which
+    writes raw HBCI messages to the log. mt940 is told to keep the
+    counterparty's IBAN out of its name, which the integration exposes.
+    """
+    if path == PurePosixPath("utils.py"):
+        if source.count(_MT940_CALL) != 1:
+            msg = f"{path}: mt940 call not found, adapt the rewrite"
+            raise SystemExit(msg)
+        source = source.replace(_MT940_CALL, _MT940_CALL_NEW)
+    dots = "." * len(path.parts)
+    source = _IMPORT.sub(rf"\1from {dots}\2 import ", source)
+    module = ".".join(("fints", *path.with_suffix("").parts))
+    source = source.replace("getLogger(__name__)", f'getLogger("{module}")')
+    if _ABSOLUTE.search(source):
+        msg = f"{path}: absolute fints import left over"
+        raise SystemExit(msg)
+    return source
+
+
+def main() -> None:
+    """Download, verify, rewrite and write the package."""
+    with urllib.request.urlopen(URL) as response:  # noqa: S310 - constant https URL
+        blob = response.read()
+    if hashlib.sha256(blob).hexdigest() != SHA256:
+        msg = "checksum mismatch"
+        raise SystemExit(msg)
+
+    # Build aside and swap at the end, so a failure leaves the old copy alone.
+    with tempfile.TemporaryDirectory() as tmp:
+        build = Path(tmp) / "fints"
+        extract(blob, build)
+        shutil.rmtree(TARGET, ignore_errors=True)
+        shutil.copytree(build, TARGET)
+
+
+def extract(blob: bytes, build: Path) -> None:
+    """Write the rewritten package and its licence to *build*."""
+    package = PurePosixPath(f"fints-{VERSION}")
+    with tarfile.open(fileobj=io.BytesIO(blob)) as archive:
+        for member in archive.getmembers():
+            path = PurePosixPath(member.name)
+            if not member.isfile():
+                continue
+            if path == package / "LICENSE.txt":
+                target = build / "LICENSE.txt"
+            elif path.is_relative_to(package / "fints") and path.suffix == ".py":
+                target = build / path.relative_to(package / "fints")
+            else:
+                continue
+            content = archive.extractfile(member).read().decode("utf-8")
+            if path.suffix == ".py":
+                content = rewrite(content, path.relative_to(package / "fints"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content.encode("utf-8"))
+
+
+if __name__ == "__main__":
+    main()

@@ -21,15 +21,19 @@ import logging
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any, NoReturn
 
-from fints.client import SYSTEM_ID_UNASSIGNED, FinTS3PinTanClient, NeedTANResponse
-from fints.exceptions import FinTSClientPINError, FinTSClientTemporaryAuthError
-from fints.formals import CUSTOMER_ID_ANONYMOUS, SynchronizationMode
-from fints.segments.dialog import HISYN4, HKSYN3
+from ._vendor.fints.client import (
+    SYSTEM_ID_UNASSIGNED,
+    FinTS3PinTanClient,
+    NeedTANResponse,
+)
+from ._vendor.fints.exceptions import FinTSClientPINError, FinTSClientTemporaryAuthError
+from ._vendor.fints.formals import CUSTOMER_ID_ANONYMOUS, SynchronizationMode
+from ._vendor.fints.segments.dialog import HISYN4, HKSYN3
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from fints.models import SEPAAccount
+    from ._vendor.fints.models import SEPAAccount
 
 _LOGGER = logging.getLogger(__name__)
 

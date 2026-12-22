@@ -27,10 +27,11 @@ export SB_ROOT SB_PORT="$PORT"
 
 # HA core is installed without its component requirements; get_services imports
 # every base component, so a missing one leaves the UI stuck on "Loading data".
-# hassil must match HA's pin (3.10 dropped hassil.fuzzy).
-DEPS=(home-assistant-frontend==20260312.0 hassil==3.5.0
-      home-assistant-intents==2026.3.3 mutagen PyTurboJPEG ha-ffmpeg
-      pymicro-vad pyspeex-noise)
+# The pinned ones must match HA's package_constraints.txt.
+DEPS=(home-assistant-frontend==20261125.7 hassil==3.13.1
+      home-assistant-intents==2026.12.1 mutagen PyTurboJPEG ha-ffmpeg
+      pymicro-vad pyspeex-noise
+      gazetteer-matcher==1.1.0 rf-protocols==4.3.0 infrared-protocols==10.9.0)
 
 cmd_bootstrap() {
   "$REPO/.venv/bin/pip" install --quiet --upgrade --target "$SB_ROOT/extra" "${DEPS[@]}"
