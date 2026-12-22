@@ -600,7 +600,7 @@ async def test_update_recognises_names_stored_with_the_counterparty_account(
     """0.6.3 on mt-940 5.x stored account + name, on 4.x the bare name."""
     account = "DE89370400440532013000"
     bookings = [
-        {**_txn(f"Rechnung {day}", day=day), "counterparty_account": account}
+        {**_txn(f"Rechnung {day}", day=day), "legacy_creditor": f"{account} Stadtwerke"}
         for day in (1, 2)
     ]
     coordinator = await _coordinator_after_update(
@@ -608,7 +608,7 @@ async def test_update_recognises_names_stored_with_the_counterparty_account(
         hass_storage,
         seen={
             _IBAN1: [
-                _txn("", day=1, creditor=f"{account}Stadtwerke"),
+                _txn("", day=1, creditor=f"{account} Stadtwerke"),
                 _txn("", day=2),
             ]
         },

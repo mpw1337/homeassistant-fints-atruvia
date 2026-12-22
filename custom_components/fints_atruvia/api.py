@@ -746,8 +746,9 @@ class FinTsAtruviaClient:
                   - currency (str): ISO 4217 currency code
                   - purpose (str): payment purpose / reference text
                   - creditor (str): counterpart name (may be empty string)
-                  - counterparty_account (str): counterpart IBAN or account
-                    number, unmasked. Internal, must not be exposed.
+                  - legacy_creditor (str): name as 0.6.3 stored it on mt-940
+                    5.x, with the counterpart's unmasked IBAN in front. Only
+                    for the seen-hash migration, must not be exposed.
         """
         # Local calendar date on purpose, see the docstring: a timezone-aware
         # "today" would require homeassistant.util.dt and break the layering
@@ -804,7 +805,9 @@ class FinTsAtruviaClient:
                     "currency": currency_value,
                     "purpose": str(purpose).strip(),
                     "creditor": str(applicant_name).strip(),
-                    "counterparty_account": data.get("applicant_iban") or "",
+                    "legacy_creditor": (
+                        f"{data.get('applicant_iban') or ''}{applicant_name}"
+                    ).strip(),
                 }
             )
 

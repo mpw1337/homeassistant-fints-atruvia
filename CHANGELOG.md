@@ -21,13 +21,13 @@ Einträge sind deutsch, konsistent mit `README.md` / `SECURITY.md`.
 
 - **Mindestversion ist jetzt Home Assistant 2026.12.3**, die Version, gegen die
   getestet wird.
-- **`transaction_hash` ändert sich** für Buchungen mit Verwendungszweck, weil dieser
-  jetzt in den Hash eingeht. Bereits gesehene Buchungen werden beim ersten Abruf
-  nach dem Update wiedererkannt und lösen **keine** neuen Events aus. Einzige Ausnahme in
-  die andere Richtung: Kommt genau in diesem ersten Abruf eine neue Buchung hinzu,
-  die sich von einer bekannten nur im Verwendungszweck unterscheidet, bleibt ihr
-  Event aus. Wer Hashes
-  in eigenen Automatisierungen speichert, muss sie neu aufbauen.
+- **`transaction_hash` ändert sich** für die meisten Buchungen: Der Verwendungszweck
+  geht jetzt in den Hash ein, die IBAN der Gegenpartei nicht mehr. Bereits gesehene
+  Buchungen werden beim ersten Abruf nach dem Update wiedererkannt und lösen
+  **keine** neuen Events aus. Umgekehrt bleibt das Event aus, wenn genau in diesem
+  ersten Abruf eine neue Buchung hinzukommt, die sich von einer bekannten nur im
+  Verwendungszweck unterscheidet. Wer Hashes in eigenen Automatisierungen speichert,
+  muss sie neu aufbauen.
 - **python-fints 5.0.1 wird mitgeliefert** (`_vendor/`, LGPL-3.0-or-later) statt
   über das Manifest installiert. Home Assistant pinnt für die eigene
   FinTS-Integration `fints==3.1.0`, das SecureGo+ nicht unterstützt; hassfest

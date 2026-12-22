@@ -105,7 +105,7 @@ Source-Maps werden im Production-Build nicht erzeugt (`rollup.config.js: sourcem
 
 Zusätzlich wird das `%r`-Logging des Transaktions-Objekts in `api.py` nicht mehr verwendet, da `repr()` je nach python-fints-Version Verwendungszweck oder Empfänger enthalten kann.
 
-Die mitgelieferte python-fints-Kopie (`_vendor/`) loggt weiterhin unter ihren ursprünglichen Namen (`fints.client`, `fints.connection`, …) statt unterhalb von `custom_components.fints_atruvia`. Sonst würde „Debug-Protokollierung aktivieren" für die Integration auch die rohen HBCI-Nachrichten ins Log schreiben. `test_vendor.py` sichert das ab. Wer das Debug-Logging der in Home Assistant **eingebauten** FinTS-Integration einschaltet, aktiviert es wegen der gemeinsamen Logger-Namen auch für diese Kopie — solche Logs nicht weitergeben.
+Die mitgelieferte python-fints-Kopie (`_vendor/`) loggt weiterhin unter ihren ursprünglichen Namen (`fints.client`, `fints.connection`, …) statt unterhalb von `custom_components.fints_atruvia`. Sonst würde „Debug-Protokollierung aktivieren" für die Integration auch die rohen HBCI-Nachrichten ins Log schreiben. `test_vendor.py` sichert das ab. Wer das Debug-Logging der in Home Assistant **eingebauten** FinTS-Integration einschaltet, aktiviert es wegen der gemeinsamen Logger-Namen auch für diese Kopie — solche Logs nicht weitergeben. Dasselbe gilt für ein globales `logger: default: debug`: Dann protokolliert auch die Bibliothek mt-940 (`mt940.tags`) rohe Umsatztexte.
 
 ### 11. Regression-Tests
 

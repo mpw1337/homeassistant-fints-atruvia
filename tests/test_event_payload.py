@@ -145,7 +145,7 @@ def test_counterparty_account_is_never_exposed():
         "currency": "EUR",
         "purpose": "Miete",
         "creditor": "Stadtwerke",
-        "counterparty_account": iban,
+        "legacy_creditor": f"{iban}Stadtwerke",
     }
     coordinator = _make_coordinator(expose_full_data=True)
     payload = coordinator._build_event_payload("DE51500105173922", txn, "hash")

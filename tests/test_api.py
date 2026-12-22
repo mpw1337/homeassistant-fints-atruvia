@@ -894,7 +894,8 @@ def test_get_transactions_keeps_the_counterparty_account_out_of_the_name():
     """
     iban = "DE89370400440532013000"
     (txn,) = _transactions_for_details(
-        f"105?00Lastschrift?20SVWZ+Rechnung?30GENODEF1S02?31{iban}?32Stadt?33werke"
+        f"105?00Lastschrift?20SVWZ+Rechnung?30GENODEF1S02?31{iban}?32 Stadt?33werke"
     )
     assert txn["creditor"] == "Stadtwerke"
-    assert txn["counterparty_account"] == iban
+    # Joined before stripping, exactly as 0.6.3 stored it.
+    assert txn["legacy_creditor"] == f"{iban} Stadtwerke"

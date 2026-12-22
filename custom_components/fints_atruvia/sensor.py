@@ -135,7 +135,7 @@ class FintsBankingSensor(CoordinatorEntity[FintsBankingCoordinator], SensorEntit
                     else value
                     for key, value in txn.items()
                     # Unmasked IBAN, internal to the coordinator.
-                    if key != "counterparty_account"
+                    if key != "legacy_creditor"
                 }
                 for txn in transactions[-10:]
             ]

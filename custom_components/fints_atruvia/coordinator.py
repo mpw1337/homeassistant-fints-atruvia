@@ -100,12 +100,12 @@ def _legacy_transaction_hashes(txn: dict) -> set[str]:
     also prepended to its name; with 4.x it was not. Unstructured bookings
     were hashed as they are today.
     """
-    name = txn.get("creditor", "")
-    account = txn.get("counterparty_account", "")
+    without_purpose = {**txn, "purpose": ""}
+    legacy_creditor = txn.get("legacy_creditor", txn.get("creditor", ""))
     return {
         _transaction_hash(txn),
-        _transaction_hash({**txn, "purpose": ""}),
-        _transaction_hash({**txn, "purpose": "", "creditor": f"{account}{name}"}),
+        _transaction_hash(without_purpose),
+        _transaction_hash({**without_purpose, "creditor": legacy_creditor}),
     }
 
 
