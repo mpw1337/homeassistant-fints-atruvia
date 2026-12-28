@@ -4,7 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/);
 Einträge sind deutsch, konsistent mit `README.md` / `SECURITY.md`.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-28
+
+Kompatibilität mit Home Assistant 2026.12: python-fints wird jetzt mitgeliefert,
+und der Verwendungszweck der Buchungen ist wieder gefüllt.
 
 ### Behoben
 
@@ -39,6 +42,7 @@ Einträge sind deutsch, konsistent mit `README.md` / `SECURITY.md`.
 - Tests laufen mit `pytest-homeassistant` gegen Home Assistant 2026.12.3.
 - `cryptography` steht nicht mehr im Manifest, Home Assistant bringt es mit.
 - `scripts/vendor-fints` erzeugt die mitgelieferte Bibliothek reproduzierbar.
+- Kategorie `finance` im Manifest ergänzt.
 
 ## [0.6.3] - 2026-09-02
 
