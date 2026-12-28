@@ -48,6 +48,7 @@ NetKey und PIN werden mit **Fernet (AES-128-CBC + HMAC-SHA256)** verschlüsselt:
 - PIN lebt nur im Coordinator-Objekt, nicht im FinTS-Client-Wrapper. Im Config-Flow wird `self._credentials` direkt nach `async_create_entry` geleert.
 - Auf `async_unload_entry` wird `_pin = None` gesetzt und der FinTS-Client geschlossen.
 - *Verbleibendes Risiko:* `python-fints` speichert die PIN intern bis zum Client-Neuaufbau — nicht von außen steuerbar.
+- Die Bibliothek ist unter `_vendor/` mitgeliefert: Sicherheitsupdates von python-fints kommen erst mit einem Release dieser Integration an.
 
 ### 4. FinTS-State-Caching (verschlüsselt)
 
@@ -57,6 +58,7 @@ Alte (v1) Plaintext-Hex-Blobs werden einmalig beim Laden gelesen und beim nächs
 
 ### 5. IBAN-Maskierung — flächendeckend
 
+- **IBAN der Gegenpartei:** mt-940 5.x stellt sie dem Namen voran; bis v0.6.3 stand sie dadurch bei aktivierter Option „vollständige Daten" unmaskiert in `creditor` / `applicant_name`. Sie wird jetzt getrennt geführt und nie exponiert.
 - **Sensor-Attribute (`iban`):** `DE51 **** **** **** 3922` statt voller IBAN.
 - **`fints_atruvia_new_transaction` Events:** Nur `iban_masked` und `iban_last4`, keine volle IBAN.
 - **Entity-Registry (`unique_id`):** SHA-256-Hash der IBAN (mit `entry_id` als Salt), 16 Hex-Zeichen. Die volle IBAN steht damit nicht im aktiven `unique_id`-Feld von `core.entity_registry`. *Restrisiko:* HAs `er.async_migrate_entries` schreibt den Wert vor der Migration zusätzlich nach `previous_unique_id` — `_async_clear_previous_unique_ids` in `__init__.py` räumt dieses Feld direkt danach leer, aber HA-Backups, die vor diesem Fix angelegt wurden, können die Klartext-IBAN dort noch enthalten. `core.entity_registry` liegt außerdem mit Mode 0644 vor, anders als die eigenen Stores der Integration (0600). *Zweites Restrisiko:* Dieselbe Migration löst pro umgeschriebener Entity ein `entity_registry_updated`-Event aus, dessen `changes`-Payload den **alten**, unverschlüsselten `unique_id`-Wert trägt — also bei einer Migration von einer Vor-Hash-Version die Klartext-IBAN. Dieses Event landet auf dem Event-Bus und wird vom Recorder in `home-assistant_v2.db` (`event_data.shared_data`) mitgeschrieben; die Integration kann das nicht unterdrücken, da HA das Event selbst feuert. Betroffen sind ausschließlich Updates von einer Installation mit noch nicht migrierten (Klartext-IBAN-)`unique_id`s — ein Neuinstall durchläuft diese Migration nie und erzeugt daher auch kein solches Event. Die Zeile altert mit dem Recorder-Purge-Fenster aus (Default `purge_keep_days: 10`), aber jedes HA-Backup, das innerhalb dieses Fensters gezogen wird, enthält sie mit — siehe dazu auch die Backup-Empfehlung in §8 und unter „Empfehlungen für Betreiber".
@@ -103,6 +105,8 @@ Source-Maps werden im Production-Build nicht erzeugt (`rollup.config.js: sourcem
 
 Zusätzlich wird das `%r`-Logging des Transaktions-Objekts in `api.py` nicht mehr verwendet, da `repr()` je nach python-fints-Version Verwendungszweck oder Empfänger enthalten kann.
 
+Die mitgelieferte python-fints-Kopie (`_vendor/`) loggt weiterhin unter ihren ursprünglichen Namen (`fints.client`, `fints.connection`, …) statt unterhalb von `custom_components.fints_atruvia`. Sonst würde „Debug-Protokollierung aktivieren" für die Integration auch die rohen HBCI-Nachrichten ins Log schreiben. `test_vendor.py` sichert das ab. Wer das Debug-Logging der in Home Assistant **eingebauten** FinTS-Integration einschaltet, aktiviert es wegen der gemeinsamen Logger-Namen auch für diese Kopie — solche Logs nicht weitergeben. Dasselbe gilt für ein globales `logger: default: debug`: Dann protokolliert auch die Bibliothek mt-940 (`mt940.tags`) rohe Umsatztexte.
+
 ### 11. Regression-Tests
 
 Security-relevante Logik ist durch Unit-Tests abgesichert (`tests/`):
@@ -110,8 +114,9 @@ Security-relevante Logik ist durch Unit-Tests abgesichert (`tests/`):
 - `test_pure.py` — IBAN-Maskierung, Unique-ID-Hashing (Stabilität, IBAN-Recovery unmöglich, Cross-Entry-Trennung), HTTPS-/IDN-Validierung, Credential-Redaction, Transaktions-Hash-Determinismus.
 - `test_storage.py` — Fernet-Round-Trip für Credentials und State, Fail-Closed bei korruptem Ciphertext, Lese-Kompatibilität mit v1-Hex-Blobs, Master-Key-Persistenz.
 - `test_event_payload.py` — Event-Schema bei Opt-out und Opt-in: keine IBAN-Leakage, kein `purpose`/`applicant_name` ohne explizite Aktivierung.
+- `test_vendor.py` — die Integration nutzt ausschließlich die mitgelieferte python-fints-Kopie, deren Logger-Namen bleiben unverändert.
 
-Tests laufen im DevContainer via `pytest tests/` mit `pytest-homeassistant-custom-component`.
+Tests laufen im DevContainer via `pytest tests/` mit `pytest-homeassistant`.
 
 ## Grenzen
 

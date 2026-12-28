@@ -42,8 +42,8 @@ from .storage import (
 )
 
 if TYPE_CHECKING:
-    from fints.client import NeedTANResponse
-    from fints.models import SEPAAccount
+    from ._vendor.fints.client import NeedTANResponse
+    from ._vendor.fints.models import SEPAAccount
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -6,11 +6,11 @@ import hashlib
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fints.models import SEPAAccount
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 
 from custom_components.fints_atruvia import DOMAIN, _entry_unique_id
+from custom_components.fints_atruvia._vendor.fints.models import SEPAAccount
 from custom_components.fints_atruvia.api import AuthRejectedError, NoTanMechanismError
 from custom_components.fints_atruvia.config_flow import FintsBankingConfigFlow
 from custom_components.fints_atruvia.storage import (

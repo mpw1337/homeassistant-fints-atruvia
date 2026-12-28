@@ -15,7 +15,7 @@ events, config/options flows, services) and **the browser** (Lovelace card).
   with live credentials, and a run would migrate it irreversibly and dial the
   real bank. Also never copy `config/.storage/*` anywhere.
 - **Never let python-fints reach the network.** The harness swaps
-  `fints.client.FinTS3PinTanClient` for an offline fake; keep it that way.
+  the vendored `FinTS3PinTanClient` for an offline fake; keep it that way.
 - Anything the sandbox learns about the change is evidence; a green test run
   is not.
 
@@ -187,7 +187,8 @@ care about inside the first five (clear `extra1`/`extra2` when using `xss`).
   `DEPS` in `run.sh` and re-bootstrap.
 - While `frontend` fails to import, HA ignores `http.server_port` and binds
   8123 instead of 8199 — a sign the bootstrap deps are incomplete.
-- `hassil` must stay pinned to `3.5.0`; 3.10 has no `hassil.fuzzy`.
+- `hassil`, `home-assistant-intents` and `home-assistant-frontend` in `DEPS`
+  must match the pins in HA's `package_constraints.txt`.
 - Playwright MCP only writes inside the repo, e.g. `.playwright-mcp/` — clean
   up your own screenshots afterwards or mention them as evidence, but delete
   them individually: earlier rounds left theirs in the same directory and

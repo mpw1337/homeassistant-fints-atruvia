@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 from cryptography.fernet import Fernet
-from fints.models import SEPAAccount
 
 from custom_components.fints_atruvia import _entry_unique_id, iban_unique_id
+from custom_components.fints_atruvia._vendor.fints.models import SEPAAccount
 from custom_components.fints_atruvia.api import FinTsAtruviaClient
 from custom_components.fints_atruvia.config_flow import (
     _account_labels,

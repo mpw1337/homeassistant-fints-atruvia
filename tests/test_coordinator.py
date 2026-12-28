@@ -15,7 +15,7 @@ from homeassistant.components.persistent_notification import (
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_capture_events,
 )
@@ -524,3 +524,137 @@ async def test_complete_reauth_clears_pending_when_the_tan_fails_generically(has
     assert coordinator._tan_response is None
     assert _REAUTH_NOTIFICATION not in _async_get_or_create_notifications(hass)
     coordinator.async_refresh.assert_not_awaited()
+
+
+# ---------------------------------------------------------------------------
+# Seen-hash migration (issue #1: hashes up to 0.6.3 had an empty purpose)
+# ---------------------------------------------------------------------------
+
+
+def _txn(purpose: str, *, day: int = 1, creditor: str = "Stadtwerke") -> dict:
+    return {
+        "date": f"2026-12-{day:02d}",
+        "amount": Decimal("-10.00"),
+        "purpose": purpose,
+        "creditor": creditor,
+        "currency": "EUR",
+    }
+
+
+async def _coordinator_after_update(
+    hass, hass_storage, seen: dict[str, list[dict]], bank: dict[str, list[dict]]
+) -> FintsBankingCoordinator:
+    """Coordinator that finds a store written by 0.6.3 and polls *bank*.
+
+    *bank* stays live: IBANs and bookings added later appear in the next poll.
+    """
+    coordinator = _make_coordinator(hass, [_IBAN1, _IBAN2])
+    key = f"fints_atruvia_seen_transactions_{coordinator.config_entry.entry_id}"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {
+            iban: [_transaction_hash(txn) for txn in txns]
+            for iban, txns in seen.items()
+        },
+    }
+    client = coordinator._client
+    client.get_accounts.side_effect = lambda: [_account(iban) for iban in bank]
+    client.get_balance.return_value = _balance()
+    client.get_transactions.side_effect = lambda account, _days: bank[account.iban]
+    await coordinator.async_load_seen()
+    return coordinator
+
+
+async def _poll(hass, coordinator: FintsBankingCoordinator) -> None:
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+
+async def test_update_does_not_replay_known_bookings(hass, hass_storage):
+    """Bookings stored without purpose are recognised; a new one still fires."""
+    known = [_txn("Rechnung 1", day=1), _txn("Rechnung 2", day=2)]
+    unstructured = _txn("Freitext", day=3, creditor="")
+    new = _txn("Rechnung 3", day=4)
+    coordinator = await _coordinator_after_update(
+        hass,
+        hass_storage,
+        seen={_IBAN1: [_txn("", day=1), _txn("", day=2), unstructured]},
+        bank={_IBAN1: [*known, unstructured, new]},
+    )
+    events = async_capture_events(hass, EVENT_NEW_TRANSACTION)
+
+    await _poll(hass, coordinator)
+    await _poll(hass, coordinator)
+
+    assert [e.data["transaction_hash"] for e in events] == [_transaction_hash(new)]
+    assert coordinator._seen_hashes[_IBAN1] == {
+        _transaction_hash(t) for t in (*known, unstructured, new)
+    }
+
+
+async def test_update_recognises_names_stored_with_the_counterparty_account(
+    hass, hass_storage
+):
+    """0.6.3 on mt-940 5.x stored account + name, on 4.x the bare name."""
+    account = "DE89370400440532013000"
+    bookings = [
+        {**_txn(f"Rechnung {day}", day=day), "legacy_creditor": f"{account} Stadtwerke"}
+        for day in (1, 2)
+    ]
+    coordinator = await _coordinator_after_update(
+        hass,
+        hass_storage,
+        seen={
+            _IBAN1: [
+                _txn("", day=1, creditor=f"{account} Stadtwerke"),
+                _txn("", day=2),
+            ]
+        },
+        bank={_IBAN1: bookings},
+    )
+    events = async_capture_events(hass, EVENT_NEW_TRANSACTION)
+
+    await _poll(hass, coordinator)
+
+    assert events == []
+
+
+async def test_update_survives_an_account_missing_from_the_first_poll(
+    hass, hass_storage
+):
+    """The migration is per IBAN, also across a restart in between."""
+    bank = {_IBAN1: []}
+    coordinator = await _coordinator_after_update(
+        hass, hass_storage, seen={_IBAN1: [], _IBAN2: [_txn("")]}, bank=bank
+    )
+    events = async_capture_events(hass, EVENT_NEW_TRANSACTION)
+    await _poll(hass, coordinator)
+
+    await coordinator.async_load_seen()
+    new = _txn("Neu", day=9)
+    bank[_IBAN2] = [_txn("Rechnung 1"), new]
+    await _poll(hass, coordinator)
+
+    # Exactly one: known booking recognised, and the history was not dropped
+    # (an IBAN without history would seed silently and swallow the new one).
+    assert [e.data["transaction_hash"] for e in events] == [_transaction_hash(new)]
+
+
+async def test_lenient_match_ends_after_the_first_poll(hass, hass_storage):
+    """Afterwards a booking differing only by its purpose is new."""
+    bank = {_IBAN1: [_txn("")]}
+    coordinator = await _coordinator_after_update(
+        hass, hass_storage, seen={_IBAN1: [_txn("")]}, bank=bank
+    )
+    events = async_capture_events(hass, EVENT_NEW_TRANSACTION)
+    await _poll(hass, coordinator)
+    assert events == []
+
+    bank[_IBAN1] = [_txn(""), _txn("Rechnung 1")]
+    await _poll(hass, coordinator)
+
+    assert [e.data["transaction_hash"] for e in events] == [
+        _transaction_hash(_txn("Rechnung 1"))
+    ]
